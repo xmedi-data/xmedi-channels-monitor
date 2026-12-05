@@ -1,0 +1,21 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "has_more": true,
+    "items": [
+      {
+        "feed_id": "14235678901234567890",
+        "title": "示例作品标题：三分钟看懂本周行业热点"
+      }
+    ],
+    "page": 1,
+    "page_size": 20,
+    "total": 56
+  },
+  "meta": {
+    "request_id": "req_example",
+    "cost_fen": 5,
+    "balance_fen": 9850
+  }
+}

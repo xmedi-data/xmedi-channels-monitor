@@ -101,7 +101,7 @@ class XmediClient:
         return self.post("/wechat/channels/feeds/list", {"channel_id": channel_id, "page": page})
 
     def feed_metrics(self, feed_id: str) -> tuple[dict, dict]:
-        """视频号作品数据（点赞/转发/评论等）。接口：wechat.channels.feeds.metrics"""
+        """视频号作品数据（read_num / like_num）。接口：wechat.channels.feeds.metrics"""
         if not feed_id:
             raise XmediError("VALIDATION_ERROR", "feed_id 必填")
         return self.post("/wechat/channels/feeds/metrics", {"feed_id": feed_id})

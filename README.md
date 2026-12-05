@@ -18,10 +18,9 @@
 
 视频号「示例视频号」发布新作品
 标题：三分钟看懂本周行业热点
-发布时间：2026-12-05 09:15
 作品 ID：14235678901234567890
 
-2026-12-05 10:00:03 INFO 本轮完成：新作品 1 条，费用 5 分，错误 0 个
+2026-12-05 10:00:03 INFO 本轮完成：新作品 1 条，费用 15 分，错误 0 个
 ```
 
 真实接口返回示例见 [examples/](examples/)。
@@ -52,7 +51,7 @@ cron/计划任务/常驻进程
 | 解析视频号 | `wechat.channels.resolve` | 按昵称/链接获取 channel_id，首次配置时用 |
 | 账号信息 | `wechat.channels.profile` | 昵称、粉丝数等 |
 | 作品列表 | `wechat.channels.feeds` | 每轮监控调用 |
-| 作品数据 | `wechat.channels.feeds.metrics` | 可选，点赞/转发/评论 |
+| 作品数据 | `wechat.channels.feeds.metrics` | 可选，播放/点赞（`read_num`、`like_num`） |
 | 余额查询 | `account.balance` | 免费，启动时自检 |
 
 ## 安装

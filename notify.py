@@ -26,7 +26,7 @@ def format_feed_text(channel_name: str, item: dict, metrics: dict | None = None)
     if metrics:
         parts = []
         for key, label in (
-            ("like_num", "点赞"), ("forward_num", "转发"), ("comment_num", "评论"), ("fav_num", "收藏"),
+            ("read_num", "播放"), ("like_num", "点赞"),
         ):
             value = metrics.get(key)
             if value not in (None, ""):

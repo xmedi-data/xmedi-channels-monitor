@@ -5,7 +5,8 @@
 用法：
     python monitor.py              # 持续运行，按配置间隔轮询
     python monitor.py --once       # 只跑一轮（适合 cron / 计划任务）
-    python monitor.py --resolve    # 交互式：按昵称解析视频号 channel_id，辅助填写配置
+    python monitor.py --search 关键词     # 按关键词搜视频号，列出候选 channel_id
+    python monitor.py --resolve 短链    # 用分享短链 / sph 短号解析 channel_id
 """
 from __future__ import annotations
 
@@ -31,18 +32,41 @@ def load_config(path: str) -> dict:
     return cfg
 
 
-def resolve_channel(client: XmediClient, nickname: str) -> None:
-    """按昵称解析视频号，打印 channel_id（finder username），方便复制进配置文件。"""
-    data, meta = client.resolve_channel(nickname=nickname)
-    channel_id = data.get("channel_id") or data.get("username") or ""
-    if not channel_id:
-        print(f"未能解析「{nickname}」，返回：{data}")
+def search_channels(client: XmediClient, keyword: str) -> None:
+    """按关键词搜视频号，列出候选的昵称和 channel_id，由人工挑选后填进配置。"""
+    data, meta = client.search_channels(keyword)
+    items = data.get("items") or []
+    if not items:
+        print(f"没有搜到与「{keyword}」相关的视频号")
         return
-    print(f"「{nickname}」解析结果（cost_fen={meta.get('cost_fen')}）：")
+    print(f"「{keyword}」搜索结果（cost_fen={meta.get('cost_fen')}）：")
+    for i, it in enumerate(items, 1):
+        print(f"  {i:>2}. {it.get('nickname') or '(无昵称)'}")
+        print(f"      channel_id = {it.get('channel_id')}")
+    print("昵称可能重名，确认是目标账号后，把 channel_id 填入 config.yaml 的 channels 列表。")
+
+
+def resolve_channel(client: XmediClient, value: str) -> None:
+    """用分享短链、sph 短号或 finder username 解析视频号，打印 channel_id。"""
+    value = value.strip()
+    if value.startswith(("http://", "https://")):
+        data, meta = client.resolve_channel(url=value)
+    elif value.endswith("@finder"):
+        data, meta = client.resolve_channel(username=value)
+    elif value.startswith("sph"):
+        data, meta = client.resolve_channel(channel_id=value)
+    else:
+        raise XmediError(
+            "VALIDATION_ERROR",
+            "--resolve 只接受分享短链、sph 短号或 v2_…@finder；按昵称找号请用 --search",
+        )
+    channel_id = data.get("channel_id") or ""
+    if not channel_id:
+        print(f"未能解析「{value}」，返回：{data}")
+        return
+    print(f"解析结果（cost_fen={meta.get('cost_fen')}）：")
+    print(f"  nickname   = {data.get('nickname') or ''}")
     print(f"  channel_id = {channel_id}")
-    for key in ("nickname", "signature", "fans_num"):
-        if data.get(key) not in (None, ""):
-            print(f"  {key} = {data[key]}")
     print("把 channel_id 填入 config.yaml 的 channels 列表即可。")
 
 
@@ -110,7 +134,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="视频号作品监控（基于极媒数据 API）")
     parser.add_argument("--config", default="config.yaml", help="配置文件路径")
     parser.add_argument("--once", action="store_true", help="只跑一轮，适合 cron/计划任务")
-    parser.add_argument("--resolve", metavar="昵称", help="按昵称解析视频号 channel_id，辅助填写配置")
+    parser.add_argument("--search", metavar="关键词", help="按关键词搜视频号，列出候选 channel_id")
+    parser.add_argument("--resolve", metavar="短链或ID", help="用分享短链 / sph 短号 / v2_…@finder 解析 channel_id")
     parser.add_argument("--db", default="monitor.db", help="SQLite 数据库路径")
     args = parser.parse_args()
 
@@ -121,11 +146,14 @@ def main() -> None:
     )
 
     client = XmediClient()
-    if args.resolve:
+    if args.search or args.resolve:
         try:
-            resolve_channel(client, args.resolve)
+            if args.search:
+                search_channels(client, args.search)
+            else:
+                resolve_channel(client, args.resolve)
         except XmediError as exc:
-            sys.exit(f"解析失败（{exc.error_code}）：{exc.message}")
+            sys.exit(f"查询失败（{exc.error_code}）：{exc.message}")
         return
 
     cfg = load_config(args.config)

@@ -2,7 +2,8 @@
 # 复制为 config.yaml 后修改。API Key 不写在配置文件里，用环境变量 XMEDI_API_KEY。
 
 # 监控的视频号列表。channel_id（finder username，v2_ 开头 @finder 结尾）获取方式：
-#   python monitor.py --resolve "视频号昵称"
+#   python monitor.py --search "视频号名称"                       # 按关键词搜，从候选里挑
+#   python monitor.py --resolve "https://weixin.qq.com/sph/xxxx"  # 分享短链或 sph 短号直接解析
 channels:
   - channel_id: "v2_xxxxxxxxxxxx@finder"   # 视频号 finder username，必填
     name: "示例视频号"                      # 备注名，用于通知展示，选填

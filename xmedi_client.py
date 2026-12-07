@@ -76,16 +76,19 @@ class XmediClient:
 
     # ---- 视频号接口 ----
 
-    def resolve_channel(
-        self, nickname: str = "", channel_id: str = "", username: str = "", url: str = ""
-    ) -> tuple[dict, dict]:
-        """按昵称/ID/链接解析视频号，获取 channel_id（finder username）。
-        接口：wechat.channels.resolve。nickname / channel_id / username / url 四选一。"""
-        body = {k: v for k, v in {
-            "nickname": nickname, "channel_id": channel_id, "username": username, "url": url,
-        }.items() if v}
+    def search_channels(self, keyword: str, page: int = 1) -> tuple[dict, dict]:
+        """按关键词搜索视频号，返回 items[].channel_id / nickname。接口：wechat.channels.search"""
+        if not keyword:
+            raise XmediError("VALIDATION_ERROR", "keyword 必填")
+        return self.post("/wechat/channels/search", {"keyword": keyword, "page": page})
+
+    def resolve_channel(self, channel_id: str = "", username: str = "", url: str = "") -> tuple[dict, dict]:
+        """按 sph 短号 / finder username / 分享短链解析视频号，返回 channel_id（finder username）和昵称。
+        接口：wechat.channels.resolve。channel_id（sph 开头）/ username（v2_…@finder）/ url 三选一；
+        该接口不支持按昵称反查，昵称请用 search_channels。"""
+        body = {k: v for k, v in {"channel_id": channel_id, "username": username, "url": url}.items() if v}
         if len(body) != 1:
-            raise XmediError("VALIDATION_ERROR", "nickname / channel_id / username / url 必须且只能提供一个")
+            raise XmediError("VALIDATION_ERROR", "channel_id / username / url 必须且只能提供一个")
         return self.post("/wechat/channels/resolve", body)
 
     def channel_profile(self, channel_id: str) -> tuple[dict, dict]:

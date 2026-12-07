@@ -48,7 +48,8 @@ cron/计划任务/常驻进程
 
 | 用途 | 接口 | 说明 |
 | --- | --- | --- |
-| 解析视频号 | `wechat.channels.resolve` | 按昵称/链接获取 channel_id，首次配置时用 |
+| 搜索视频号 | `wechat.channels.search` | 按关键词搜号，返回候选 channel_id 与昵称，首次配置时用 |
+| 解析视频号 | `wechat.channels.resolve` | 用分享短链 / sph 短号获取 channel_id（不支持按昵称反查） |
 | 账号信息 | `wechat.channels.profile` | 昵称、粉丝数等 |
 | 作品列表 | `wechat.channels.feeds` | 每轮监控调用 |
 | 作品数据 | `wechat.channels.feeds.metrics` | 可选，播放/点赞（`read_num`、`like_num`） |
@@ -78,13 +79,17 @@ export XMEDI_API_KEY="xm_live_..."
 
 3. 复制 `config.example.yaml` 为 `config.yaml`，填入要监控的视频号。
 
-不知道视频号的 `channel_id`？用内置的解析工具：
+不知道视频号的 `channel_id`？两种办法：
 
 ```bash
-python monitor.py --resolve "视频号昵称"
+# 只知道名字：按关键词搜，从候选里挑（昵称可能重名）
+python monitor.py --search "视频号名称"
+
+# 手里有分享短链或 sph 短号：直接解析，结果唯一
+python monitor.py --resolve "https://weixin.qq.com/sph/xxxxxx"
 ```
 
-会打印该视频号的 `channel_id`（finder username，`v2_` 开头），复制进 `config.yaml` 即可。
+会打印 `channel_id`（finder username，`v2_` 开头、`@finder` 结尾），复制进 `config.yaml` 即可。解析接口不支持按昵称反查，按名字找号请用 `--search`。
 
 ## 运行
 

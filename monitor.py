@@ -76,7 +76,7 @@ def check_channel(client: XmediClient, storage: Storage, channel: dict, cfg: dic
     if not channel_id:
         raise XmediError("VALIDATION_ERROR", "channels 列表中缺少 channel_id")
     name = channel.get("name") or channel_id
-    data, meta = client.channel_feeds(channel_id, page=1)
+    data, meta = client.channel_feeds(channel_id)
     cost = meta.get("cost_fen") or 0
     items = data.get("items") or []
     seen = storage.seen_keys(channel_id)

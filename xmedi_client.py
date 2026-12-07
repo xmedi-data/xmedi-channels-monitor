@@ -97,11 +97,14 @@ class XmediClient:
             raise XmediError("VALIDATION_ERROR", "channel_id 必填")
         return self.post("/wechat/channels/profile", {"channel_id": channel_id})
 
-    def channel_feeds(self, channel_id: str, page: int = 1) -> tuple[dict, dict]:
-        """视频号作品列表。接口：wechat.channels.feeds"""
+    def channel_feeds(self, channel_id: str, cursor: str | None = None) -> tuple[dict, dict]:
+        """视频号作品列表。接口：wechat.channels.feeds。游标分页：首页不传 cursor，之后回传响应的 next_cursor 直到 has_more=false"""
         if not channel_id:
             raise XmediError("VALIDATION_ERROR", "channel_id 必填")
-        return self.post("/wechat/channels/feeds/list", {"channel_id": channel_id, "page": page})
+        body = {"channel_id": channel_id}
+        if cursor:
+            body["cursor"] = cursor
+        return self.post("/wechat/channels/feeds/list", body)
 
     def feed_metrics(self, feed_id: str) -> tuple[dict, dict]:
         """视频号作品数据（read_num / like_num）。接口：wechat.channels.feeds.metrics"""

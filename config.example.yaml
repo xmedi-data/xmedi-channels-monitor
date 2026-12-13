@@ -13,8 +13,8 @@ channels:
 # 轮询间隔（分钟），默认 30
 interval_minutes: 30
 
-# 是否为每条新作品额外拉取播放/点赞数据（wechat.channels.feeds.metrics，每次单独计费）
-fetch_metrics: false
+# 互动数说明：作品列表接口已直接返回点赞/评论/收藏/转发数，程序入库时一并保存，
+# 不需要再逐条额外拉取。旧配置里的 fetch_metrics 键会被忽略（保留仅为兼容旧配置文件）。
 
 # 通知方式：都不配置则只打印到控制台和日志。可多种同时启用。
 notify:

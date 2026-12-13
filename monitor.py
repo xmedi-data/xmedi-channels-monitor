@@ -70,45 +70,56 @@ def resolve_channel(client: XmediClient, value: str) -> None:
     print("把 channel_id 填入 config.yaml 的 channels 列表即可。")
 
 
+def item_metrics(item: dict) -> dict:
+    """从列表项提取互动数。feeds/list 已直接返回 like/comment/fav/forward 四个字段，
+    实测（2026-12-13）与 feeds/metrics 逐条拉取的数值一致，因此不再逐条补查。"""
+    return {
+        k: item[k]
+        for k in ("like_num", "comment_num", "fav_num", "forward_num")
+        if item.get(k) is not None
+    }
+
+
 def check_channel(client: XmediClient, storage: Storage, channel: dict, cfg: dict) -> dict:
-    """检查单个视频号，返回 {new: 新作品数, cost: 本轮费用(分)}。余额不足时抛 XmediError 中断。"""
+    """检查单个视频号，返回 {new: 新作品数, cost: 本轮费用(分)}。余额不足时抛 XmediError 中断。
+
+    处理顺序：先落库 → 最后通知。互动数直接来自作品列表，不需要逐条额外调用。"""
     channel_id = channel.get("channel_id")
     if not channel_id:
         raise XmediError("VALIDATION_ERROR", "channels 列表中缺少 channel_id")
+    if cfg.get("fetch_metrics"):
+        log.info("feeds/list 已返回互动数，fetch_metrics 配置不再需要，已忽略逐条补查")
     name = channel.get("name") or channel_id
     data, meta = client.channel_feeds(channel_id)
     cost = meta.get("cost_fen") or 0
     items = data.get("items") or []
     seen = storage.seen_keys(channel_id)
     new_items = [it for it in items if storage.feed_key(it) and storage.feed_key(it) not in seen]
-    if not new_items:
-        log.info("「%s」无新作品（检查 %d 条）", name, len(items))
-        return {"new": 0, "cost": cost}
 
-    log.info("「%s」发现 %d 条新作品", name, len(new_items))
-    fetch_metrics = cfg.get("fetch_metrics", False)
     notify_cfg = cfg.get("notify") or {}
+
+    # 第一步：新作品先落库。此后任何环节出问题，作品都已在库里，不会丢。
+    inserted_items = []
     for item in new_items:
-        metrics = None
+        if storage.insert_feed(channel_id, item, metrics=item_metrics(item)):
+            inserted_items.append(item)
+
+    if new_items:
+        log.info("「%s」发现 %d 条新作品", name, len(new_items))
+    else:
+        log.info("「%s」无新作品（检查 %d 条）", name, len(items))
+
+    # 第二步：通知。作品已落库，通知失败只影响提醒，不影响归档。
+    for item in inserted_items:
         feed_id = storage.feed_key(item)
-        if fetch_metrics and feed_id:
-            try:
-                metrics, m2 = client.feed_metrics(feed_id)
-                cost += m2.get("cost_fen") or 0
-            except XmediError as exc:
-                if exc.error_code == "INSUFFICIENT_BALANCE":
-                    raise
-                log.warning("获取作品数据失败（%s）：%s", exc.error_code, exc.message)
-        inserted = storage.insert_feed(channel_id, item, metrics=metrics)
-        if not inserted:
-            continue
         title = f"视频号更新：{item.get('title') or '(无标题)'}"
-        text = format_feed_text(name, item, metrics)
+        text = format_feed_text(name, item, item_metrics(item))
         print("\n" + text + "\n")
         if notify_cfg:
+            # notified=1 表示通知流程已执行；notify 内部失败只记日志不报错，不代表送达
             notify(notify_cfg, title, text)
             storage.mark_notified(channel_id, feed_id)
-    return {"new": len(new_items), "cost": cost}
+    return {"new": len(inserted_items), "cost": cost}
 
 
 def run_once(client: XmediClient, storage: Storage, cfg: dict) -> dict:

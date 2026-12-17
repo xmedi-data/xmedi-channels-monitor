@@ -34,12 +34,12 @@ def load_config(path: str) -> dict:
 
 def search_channels(client: XmediClient, keyword: str) -> None:
     """按关键词搜视频号，列出候选的昵称和 channel_id，由人工挑选后填进配置。"""
-    data, meta = client.search_channels(keyword)
+    data, _meta = client.search_channels(keyword)
     items = data.get("items") or []
     if not items:
         print(f"没有搜到与「{keyword}」相关的视频号")
         return
-    print(f"「{keyword}」搜索结果（cost_fen={meta.get('cost_fen')}）：")
+    print(f"「{keyword}」搜索结果：")
     for i, it in enumerate(items, 1):
         print(f"  {i:>2}. {it.get('nickname') or '(无昵称)'}")
         print(f"      channel_id = {it.get('channel_id')}")
@@ -50,11 +50,11 @@ def resolve_channel(client: XmediClient, value: str) -> None:
     """用分享短链、sph 短号或 finder username 解析视频号，打印 channel_id。"""
     value = value.strip()
     if value.startswith(("http://", "https://")):
-        data, meta = client.resolve_channel(url=value)
+        data, _meta = client.resolve_channel(url=value)
     elif value.endswith("@finder"):
-        data, meta = client.resolve_channel(username=value)
+        data, _meta = client.resolve_channel(username=value)
     elif value.startswith("sph"):
-        data, meta = client.resolve_channel(channel_id=value)
+        data, _meta = client.resolve_channel(channel_id=value)
     else:
         raise XmediError(
             "VALIDATION_ERROR",
@@ -64,7 +64,7 @@ def resolve_channel(client: XmediClient, value: str) -> None:
     if not channel_id:
         print(f"未能解析「{value}」，返回：{data}")
         return
-    print(f"解析结果（cost_fen={meta.get('cost_fen')}）：")
+    print("解析结果：")
     print(f"  nickname   = {data.get('nickname') or ''}")
     print(f"  channel_id = {channel_id}")
     print("把 channel_id 填入 config.yaml 的 channels 列表即可。")
@@ -81,7 +81,7 @@ def item_metrics(item: dict) -> dict:
 
 
 def check_channel(client: XmediClient, storage: Storage, channel: dict, cfg: dict) -> dict:
-    """检查单个视频号，返回 {new: 新作品数, cost: 本轮费用(分)}。余额不足时抛 XmediError 中断。
+    """检查单个视频号，返回 {new: 新作品数}。余额不足时抛 XmediError 中断。
 
     处理顺序：先落库 → 最后通知。互动数直接来自作品列表，不需要逐条额外调用。"""
     channel_id = channel.get("channel_id")
@@ -90,8 +90,7 @@ def check_channel(client: XmediClient, storage: Storage, channel: dict, cfg: dic
     if cfg.get("fetch_metrics"):
         log.info("feeds/list 已返回互动数，fetch_metrics 配置不再需要，已忽略逐条补查")
     name = channel.get("name") or channel_id
-    data, meta = client.channel_feeds(channel_id)
-    cost = meta.get("cost_fen") or 0
+    data, _meta = client.channel_feeds(channel_id)
     items = data.get("items") or []
     seen = storage.seen_keys(channel_id)
     new_items = [it for it in items if storage.feed_key(it) and storage.feed_key(it) not in seen]
@@ -119,16 +118,15 @@ def check_channel(client: XmediClient, storage: Storage, channel: dict, cfg: dic
             # notified=1 表示通知流程已执行；notify 内部失败只记日志不报错，不代表送达
             notify(notify_cfg, title, text)
             storage.mark_notified(channel_id, feed_id)
-    return {"new": len(inserted_items), "cost": cost}
+    return {"new": len(inserted_items)}
 
 
 def run_once(client: XmediClient, storage: Storage, cfg: dict) -> dict:
-    total = {"new": 0, "cost": 0, "errors": 0}
+    total = {"new": 0, "errors": 0}
     for channel in cfg["channels"]:
         try:
             result = check_channel(client, storage, channel, cfg)
             total["new"] += result["new"]
-            total["cost"] += result["cost"]
         except XmediError as exc:
             if exc.error_code == "INSUFFICIENT_BALANCE":
                 log.error("余额不足，监控停止。请到 https://www.xmedi.cn/console 充值")
@@ -176,13 +174,13 @@ def main() -> None:
 
     if args.once:
         total = run_once(client, storage, cfg)
-        log.info("本轮完成：新作品 %d 条，费用 %s 分，错误 %d 个", total["new"], total["cost"], total["errors"])
+        log.info("本轮完成：新作品 %d 条，错误 %d 个", total["new"], total["errors"])
         return
 
     log.info("开始持续监控 %d 个视频号，每 %d 分钟一轮", len(cfg["channels"]), interval // 60)
     while True:
         total = run_once(client, storage, cfg)
-        log.info("本轮完成：新作品 %d 条，费用 %s 分，错误 %d 个", total["new"], total["cost"], total["errors"])
+        log.info("本轮完成：新作品 %d 条，错误 %d 个", total["new"], total["errors"])
         time.sleep(interval)
 
 
